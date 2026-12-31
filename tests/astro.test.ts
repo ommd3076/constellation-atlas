@@ -35,8 +35,13 @@ describe("celestial coordinate math", () => {
 
   it("formats RA, Dec, azimuth compass, and twilight state cleanly", () => {
     expect(formatRa(5.5)).toBe("05h 30m 00s");
+    expect(formatRa(5.9999)).toBe("06h 00m 00s");
+    expect(formatRa(23.99999)).toBe("00h 00m 00s");
     expect(formatDec(-16.75)).toBe("−16° 45′");
     expect(formatAzimuthCompass(90)).toBe("90.0° E");
+    expect(formatAzimuthCompass(-90)).toBe("270.0° W");
+    expect(formatAzimuthCompass(450)).toBe("90.0° E");
+    expect(formatAzimuthCompass(359.99)).toBe("0.0° N");
     expect(skyConditionLabel(-22)).toBe("True Night");
     expect(skyConditionLabel(5)).toBe("Daylight");
   });

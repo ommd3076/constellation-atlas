@@ -1,12 +1,10 @@
 export function formatRa(raHours: number): string {
   const norm = ((raHours % 24) + 24) % 24;
-  const h = Math.floor(norm);
-  const mFloat = (norm - h) * 60;
-  const m = Math.floor(mFloat);
-  const s = Math.round((mFloat - m) * 60);
-  return `${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(
-    s === 60 ? 59 : s
-  ).padStart(2, "0")}s`;
+  const totalSec = Math.round(norm * 3600) % 86400;
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
 }
 
 export function formatDec(decDeg: number): string {
@@ -19,8 +17,10 @@ export function formatDec(decDeg: number): string {
 
 export function formatAzimuthCompass(azDeg: number): string {
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  const idx = Math.round((((azDeg % 360) + 360) % 360) / 45) % 8;
-  return `${azDeg.toFixed(1)}° ${dirs[idx]}`;
+  const norm = ((azDeg % 360) + 360) % 360;
+  const disp = Number(norm.toFixed(1)) === 360 ? 0 : norm;
+  const idx = Math.round(norm / 45) % 8;
+  return `${disp.toFixed(1)}° ${dirs[idx]}`;
 }
 
 export function skyConditionLabel(sunAltDeg: number): string {
