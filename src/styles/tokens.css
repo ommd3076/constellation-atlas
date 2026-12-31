@@ -1,0 +1,30 @@
+:root {
+  --sky-bg: #04070d;
+  --obs-panel: rgba(9, 14, 24, 0.86);
+  --obs-panel-solid: #0a101b;
+  --obs-line: rgba(242, 240, 232, 0.14);
+  --obs-line-strong: rgba(242, 240, 232, 0.28);
+
+  --ink-primary: #f2f0e8;
+  --ink-secondary: #b4bac7;
+  --ink-muted: #788296;
+
+  /* Single warm brass astrolabe accent */
+  --brass: #e4b65e;
+  --brass-hover: #cfa049;
+  --brass-soft: rgba(228, 182, 94, 0.15);
+
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --z-canvas: 0;
+  --z-labels: 10;
+  --z-chrome: 20;
+  --z-drawer: 40;
+  --z-modal: 60;
+}
