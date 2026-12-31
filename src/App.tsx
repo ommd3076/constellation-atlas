@@ -3,12 +3,15 @@ import { CITY_PRESETS } from "./astro/cities";
 import { AtlasDrawer } from "./components/AtlasDrawer";
 import { BookmarksDrawer } from "./components/BookmarksDrawer";
 import { BottomDock } from "./components/BottomDock";
+import { CommandPalette, type PaletteTarget } from "./components/CommandPalette";
 import { InspectorDrawer } from "./components/InspectorDrawer";
 import { LabelOverlay } from "./components/LabelOverlay";
 import { LayersDrawer } from "./components/LayersDrawer";
 import { LessonsDrawer } from "./components/LessonsDrawer";
+import { TonightDrawer } from "./components/TonightDrawer";
 import { TopBar, type DrawerTab } from "./components/TopBar";
 import { loadBookmarks, saveBookmarks, toggleBookmark } from "./data/bookmarks";
+import { DSO_BY_ID } from "./data/deepSky";
 import { FIGURE_BY_ABBR } from "./data/figures";
 import { SkyEngine, type ScreenLabel, type SkyTelemetry } from "./scene/SkyEngine";
 import type {
@@ -33,12 +36,14 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<SkyEngine | null>(null);
 
-  const [city, setCity] = useState<CityPreset>(CITY_PRESETS[0]); // Bengaluru default
+  const [city, setCity] = useState<CityPreset>(CITY_PRESETS[0]);
   const [date, setDate] = useState<Date>(() => new Date("2026-12-31T16:30:00Z"));
   const [playing, setPlaying] = useState(false);
   const [speedMultiplier, setSpeedMultiplier] = useState(600);
   const [layers, setLayers] = useState<SkyLayerState>(DEFAULT_LAYERS);
   const [drawer, setDrawer] = useState<DrawerTab>("atlas");
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [nightVision, setNightVision] = useState(false);
   const [selected, setSelected] = useState<SelectedSkyObject | null>({
     kind: "constellation",
     id: "Ori",
@@ -47,6 +52,23 @@ export function App() {
   const [bookmarks, setBookmarks] = useState<SavedBookmark[]>(() => loadBookmarks());
   const [labels, setLabels] = useState<ScreenLabel[]>([]);
   const [telemetry, setTelemetry] = useState<SkyTelemetry | null>(null);
+
+  useEffect(() => {
+    document.body.classList.toggle("night-vision", nightVision);
+  }, [nightVision]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === "/" || (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey))) && !paletteOpen) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [paletteOpen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -95,6 +117,18 @@ export function App() {
     engineRef.current?.focusStar(starId);
   }, []);
 
+  const handlePaletteSelect = useCallback(
+    (target: PaletteTarget) => {
+      if (target.kind === "constellation") handleSelectConstellation(target.id);
+      else if (target.kind === "star") handleSelectStar(target.id);
+      else {
+        const dso = DSO_BY_ID.get(target.id);
+        if (dso) handleSelectConstellation(dso.constellation);
+      }
+    },
+    [handleSelectConstellation, handleSelectStar]
+  );
+
   const handleStartLesson = useCallback((lesson: GuidedLesson) => {
     setActiveLessonId(lesson.id);
     const nextCity = CITY_PRESETS.find((c) => c.id === lesson.cityId) ?? CITY_PRESETS[0];
@@ -104,16 +138,13 @@ export function App() {
     window.setTimeout(() => engineRef.current?.focusConstellation(lesson.focusAbbr), 80);
   }, []);
 
-  const handleToggleBookmark = useCallback(
-    (entry: Omit<SavedBookmark, "savedAt">) => {
-      setBookmarks((prev) => {
-        const next = toggleBookmark(prev, entry);
-        saveBookmarks(next);
-        return next;
-      });
-    },
-    []
-  );
+  const handleToggleBookmark = useCallback((entry: Omit<SavedBookmark, "savedAt">) => {
+    setBookmarks((prev) => {
+      const next = toggleBookmark(prev, entry);
+      saveBookmarks(next);
+      return next;
+    });
+  }, []);
 
   const handleGeolocation = useCallback(() => {
     if (!navigator.geolocation) return;
@@ -133,17 +164,16 @@ export function App() {
 
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        className="sky-canvas"
-        aria-label="Interactive 3D celestial sphere WebGL viewport"
-      />
+      <canvas ref={canvasRef} className="sky-canvas" aria-label="Interactive 3D celestial sphere WebGL viewport" />
       <LabelOverlay labels={labels} />
 
       <TopBar
         activeDrawer={drawer}
         bookmarkCount={bookmarks.length}
+        nightVision={nightVision}
         onToggleDrawer={handleToggleDrawer}
+        onOpenSearch={() => setPaletteOpen(true)}
+        onToggleNightVision={() => setNightVision((v) => !v)}
         onResetView={() => engineRef.current?.resetHorizonView()}
       />
 
@@ -156,29 +186,26 @@ export function App() {
           onClose={() => setDrawer(null)}
         />
       )}
-      {drawer === "lessons" && (
-        <LessonsDrawer
-          activeLessonId={activeLessonId}
-          onStartLesson={handleStartLesson}
+      {drawer === "tonight" && (
+        <TonightDrawer
+          city={city}
+          date={date}
+          bookmarks={bookmarks}
+          onFocusConstellation={handleSelectConstellation}
           onClose={() => setDrawer(null)}
         />
       )}
+      {drawer === "lessons" && (
+        <LessonsDrawer activeLessonId={activeLessonId} onStartLesson={handleStartLesson} onClose={() => setDrawer(null)} />
+      )}
       {drawer === "layers" && (
-        <LayersDrawer
-          layers={layers}
-          onChange={setLayers}
-          onClose={() => setDrawer(null)}
-        />
+        <LayersDrawer layers={layers} onChange={setLayers} onClose={() => setDrawer(null)} />
       )}
       {drawer === "bookmarks" && (
         <BookmarksDrawer
           bookmarks={bookmarks}
-          onOpen={(b) =>
-            b.kind === "star" ? handleSelectStar(b.id) : handleSelectConstellation(b.id)
-          }
-          onRemove={(b) =>
-            handleToggleBookmark({ kind: b.kind, id: b.id, label: b.label })
-          }
+          onOpen={(b) => (b.kind === "star" ? handleSelectStar(b.id) : handleSelectConstellation(b.id))}
+          onRemove={(b) => handleToggleBookmark({ kind: b.kind, id: b.id, label: b.label })}
           onClose={() => setDrawer(null)}
         />
       )}
@@ -208,6 +235,8 @@ export function App() {
         onTogglePlay={() => setPlaying((p) => !p)}
         onChangeSpeed={setSpeedMultiplier}
       />
+
+      <CommandPalette open={paletteOpen} onSelect={handlePaletteSelect} onClose={() => setPaletteOpen(false)} />
     </>
   );
 }

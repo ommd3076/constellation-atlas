@@ -12,11 +12,16 @@ import { IAU_BY_ABBR } from "../data/iau";
 import { STAR_BY_ID, STAR_CATALOG } from "../data/stars";
 import { animateCameraFocus, type ViewAngles } from "../motion/cameraChoreography";
 import type { CityPreset, SelectedSkyObject, SkyLayerState } from "../types/astro";
+import { computeSolarSystem } from "../astro/solarSystem";
+import { createAsterismLayer, type AsterismRig } from "./asterismLayer";
+import { createAtmosphereDome, type AtmosphereDomeRig } from "./atmosphereDome";
 import { createBackgroundStarfield } from "./backgroundStars";
 import { createCatalogStars, type CatalogStarsRig } from "./catalogStars";
 import { createConstellationLines, type ConstellationLinesRig, type ProjectedStar } from "./constellationLayer";
+import { createDeepSkyLayer, type DeepSkyRig } from "./deepSkyLayer";
 import { disposeSceneTree } from "./dispose";
 import { createSkyGrids, type SkyGridRig } from "./grids";
+import { createSolarSystemLayer, type SolarSystemRig } from "./solarSystemLayer";
 
 export interface ScreenLabel {
   id: string;
@@ -51,6 +56,10 @@ export class SkyEngine {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
   private readonly backgroundStars: THREE.Points;
+  private readonly atmosphereDome: AtmosphereDomeRig;
+  private readonly solarSystem: SolarSystemRig;
+  private readonly deepSky: DeepSkyRig;
+  private readonly asterisms: AsterismRig;
   private readonly grids: SkyGridRig;
   private readonly lines: ConstellationLinesRig;
   private readonly stars: CatalogStarsRig;
@@ -95,16 +104,24 @@ export class SkyEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialLayers.reducedGraphics ? 1 : 2));
     this.scene.background = new THREE.Color(0x04070d);
 
+    this.atmosphereDome = createAtmosphereDome();
     this.backgroundStars = createBackgroundStarfield();
+    this.solarSystem = createSolarSystemLayer();
+    this.deepSky = createDeepSkyLayer();
+    this.asterisms = createAsterismLayer();
     this.grids = createSkyGrids();
     this.lines = createConstellationLines();
     this.stars = createCatalogStars();
 
+    this.scene.add(this.atmosphereDome.mesh);
     this.scene.add(this.backgroundStars);
     this.scene.add(this.grids.horizonGroup);
     this.scene.add(this.grids.altAzGrid);
     this.scene.add(this.grids.eclipticRing);
+    this.scene.add(this.deepSky.group);
+    this.scene.add(this.asterisms.group);
     this.scene.add(this.lines.group);
+    this.scene.add(this.solarSystem.group);
     this.scene.add(this.stars.points);
     this.scene.add(this.stars.hitGroup);
 
@@ -237,13 +254,15 @@ export class SkyEngine {
 
     this.stars.sync(this.starPositions, selStarId);
     this.lines.updatePositions(this.starPositions, selAbbr, this.hoveredAbbr);
+    this.asterisms.sync(this.starPositions);
+    this.deepSky.sync(this.city, this.date);
+    const solarBodies = computeSolarSystem(this.date, this.city);
+    this.solarSystem.sync(solarBodies);
 
-    // Subtle twilight background shift based on real Sun altitude.
+    // Subtle Rayleigh twilight sky dome shift based on real Sun position.
     const { sun, moon } = getSunAndMoonHor(this.date, observer);
-    const bg = this.scene.background as THREE.Color;
-    if (sun.altDeg > -2) bg.setHex(0x162640);
-    else if (sun.altDeg > -10) bg.setHex(0x0b1528);
-    else bg.setHex(0x04070d);
+    const sunVec = horizontalToCartesian(sun.altDeg, sun.azDeg, 1);
+    this.atmosphereDome.update(sun.altDeg, new THREE.Vector3(sunVec.x, sunVec.y, sunVec.z));
 
     let visibleCount = 0;
     for (const fig of CONSTELLATION_FIGURES) {

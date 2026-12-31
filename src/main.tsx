@@ -5,6 +5,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/chrome.css";
 import "./styles/drawers.css";
+import "./styles/nightVision.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
