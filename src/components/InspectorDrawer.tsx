@@ -7,6 +7,7 @@ import { FIGURE_BY_ABBR } from "../data/figures";
 import { IAU_BY_ABBR } from "../data/iau";
 import { STAR_BY_ID, starsInConstellation } from "../data/stars";
 import { animateDrawerReveal } from "../motion/panelMotion";
+import { AltitudeCurve } from "./AltitudeCurve";
 import type { CityPreset, SavedBookmark, SelectedSkyObject } from "../types/astro";
 
 interface InspectorDrawerProps {
@@ -104,6 +105,8 @@ export function InspectorDrawer({
             </span>
           </div>
 
+          <AltitudeCurve raHours={star.raHours} decDeg={star.decDeg} date={date} city={city} />
+
           {star.note && (
             <p style={{ fontSize: "0.88rem", color: "var(--ink-secondary)", lineHeight: 1.55 }}>
               {star.note}
@@ -173,6 +176,7 @@ export function InspectorDrawer({
 
         {fig ? (
           <>
+            <AltitudeCurve raHours={fig.centerRaHours} decDeg={fig.centerDecDeg} date={date} city={city} />
             <p style={{ fontSize: "0.88rem", color: "var(--ink-secondary)", lineHeight: 1.55 }}>
               {fig.summary}
             </p>
